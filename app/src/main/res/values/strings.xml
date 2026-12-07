@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">WASP</string>
+    <string name="mobile_settings">Mobile settings</string>
 </resources>

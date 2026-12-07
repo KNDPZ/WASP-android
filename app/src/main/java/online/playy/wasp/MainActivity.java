@@ -64,6 +64,7 @@ public final class MainActivity extends Activity {
     private static final String PREFS = "wasp_android_prefs";
     private static final String PREF_SERVER = "server";
     private static final String PREF_HTTP = "explicit_http_optin";
+    private static final String MOBILE_SETTINGS_URL = "wasp-android://mobile-settings";
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -336,7 +337,8 @@ public final class MainActivity extends Activity {
         items.add(0, 1, 0, "Reload");
         items.add(0, 2, 1, "Switch server");
         items.add(0, 3, 2, "Open in browser");
-        items.add(0, 4, 3, "About");
+        items.add(0, 5, 3, R.string.mobile_settings);
+        items.add(0, 4, 4, "About");
         menu.setOnMenuItemClickListener(item -> {
             switch (item.getItemId()) {
                 case 1: if (webView != null) webView.reload(); return true;
@@ -356,10 +358,74 @@ public final class MainActivity extends Activity {
                         .setMessage("Server-first Android WebView shell for WASP v18.8.0c. Your chosen server supplies the web player and its music. No catalogue is bundled. WebView background audio may be interrupted by Android battery restrictions.")
                         .setPositiveButton("OK", null).show();
                     return true;
+                case 5:
+                    showMobileSettings();
+                    return true;
                 default: return false;
             }
         });
         menu.show();
+    }
+
+    private void showMobileSettings() {
+        new AlertDialog.Builder(this)
+            .setTitle(R.string.mobile_settings)
+            .setPositiveButton(android.R.string.ok, null)
+            .show();
+    }
+
+    private boolean isCurrentServerPage(WebView view, String url) {
+        return view == webView && url != null && ServerAddress.isAllowedNavigation(serverOrigin, url);
+    }
+
+    private void applyMobileSidebar(WebView view) {
+        // Keep the server's own branding and credits, including its choice to hide empty credits.
+        String script = """
+            (() => {
+                const sidebar = document.getElementById('mobileNav');
+                if (!sidebar || !sidebar.querySelector('#sidebarFooter')
+                        || document.getElementById('wasp-android-mobile-sidebar')) return;
+
+                const style = document.createElement('style');
+                style.id = 'wasp-android-mobile-sidebar';
+                style.textContent = `
+                    #wasp-android-mobile-settings { display: none; }
+                    @media (max-width: 760px) {
+                        body.mobile-nav-open #mobileNav {
+                            bottom: calc(var(--ph, 155px) + 24px);
+                        }
+                        #mobileNav #nav { gap: 6px 5px; padding-bottom: 10px; }
+                        #mobileNav #nav .nav-item { min-height: 76px; }
+                        #mobileNav #brand { flex: none; margin: 0; }
+                        #mobileNav #brand .brand-image { display: block; }
+                        #mobileNav #brand:has(.brand-image) .mini-brand-icon { display: none; }
+                        #mobileNav #sidebarFooter { flex: none; }
+                        body.mobile-nav-open #mobileNav #sidebarCredits:not([hidden]) {
+                            display: block !important;
+                        }
+                        body.mobile-nav-open #wasp-android-mobile-settings {
+                            position: absolute;
+                            top: 16px;
+                            left: max(14px, env(safe-area-inset-left));
+                            display: inline-flex;
+                            align-items: center;
+                            min-height: 44px;
+                            padding: 0 10px;
+                            color: var(--text, #eee);
+                        }
+                    }
+                    `;
+                document.head.append(style);
+                const settings = document.createElement('a');
+                settings.id = 'wasp-android-mobile-settings';
+                settings.href = __SETTINGS_URL__;
+                settings.textContent = __SETTINGS_LABEL__;
+                sidebar.prepend(settings);
+            })();
+            """
+            .replace("__SETTINGS_URL__", org.json.JSONObject.quote(MOBILE_SETTINGS_URL))
+            .replace("__SETTINGS_LABEL__", org.json.JSONObject.quote(getString(R.string.mobile_settings)));
+        view.evaluateJavascript(script, null);
     }
 
     private void configureWebView() {
@@ -389,6 +455,10 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame()) return false;
                 Uri link = request.getUrl();
+                if (MOBILE_SETTINGS_URL.equals(link.toString())) {
+                    if (request.hasGesture() && isCurrentServerPage(view, view.getUrl())) showMobileSettings();
+                    return true;
+                }
                 String scheme = link.getScheme();
                 if ("blob".equalsIgnoreCase(scheme)) return false;
                 if (ServerAddress.isAllowedNavigation(serverOrigin, link.toString())) return false;
@@ -400,7 +470,8 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView view, String url) {
                 if (errorPanel != null && errorPanel.getVisibility() == View.VISIBLE) return;
-                if (url != null && ServerAddress.isAllowedNavigation(serverOrigin, url)) {
+                if (isCurrentServerPage(view, url)) {
+                    applyMobileSidebar(view);
                     CookieManager.getInstance().flush();
                 }
             }
