@@ -12,6 +12,10 @@ Initial Android Studio source release for WASP, compatible with the current v18.
 - Web uploads via native file picker and Android 10+ download integration
 - GitHub Actions workflow to compile an installable **debug** APK without Android Studio
 
+## GitHub Actions build fix
+- The debug APK workflow uses the Android SDK 36 already installed on GitHub's Ubuntu 24.04 runner.
+- The workflow uses Java 25 to match Gradle and runs both build scripts through `sh` so they work without executable file permissions.
+
 ## Compatibility / safeguards
 - Android 8.0+ (min API 26), Android 16 target (API 36)
 - Uses Android Gradle Plugin 9.5.0 and Gradle 9.6.0
@@ -22,7 +26,8 @@ Initial Android Studio source release for WASP, compatible with the current v18.
 - Pure Java server URL/security test suite: 15 passed
 - Local HTTP probe integration tests: 3 passed
 - All Android resource XML files parsed successfully
-- **Android build and device test NOT RUN:** SDK/Gradle were not installed in this environment
+- Gradle assembled the debug APK locally with Java 25
+- Testing on a physical Android device is pending
 
 ## Known limitations
 - Background / lock-screen playback and native MediaSession controls are not guaranteed with WebView
