@@ -2,6 +2,7 @@ package online.playy.wasp;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.Dialog;
 import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
@@ -17,7 +18,6 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
-import android.view.Menu;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
@@ -43,13 +43,12 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.text.InputType;
 
-import java.net.URI;
+import java.io.IOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -286,33 +285,6 @@ public final class MainActivity extends Activity {
         isConnected = true;
         root.removeAllViews();
 
-        LinearLayout bar = new LinearLayout(this);
-        bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setPadding(dp(12), 0, dp(8), 0);
-        bar.setBackgroundColor(BG);
-        root.addView(bar, new LinearLayout.LayoutParams(-1, dp(42)));
-
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(R.mipmap.ic_launcher);
-        bar.addView(icon, new LinearLayout.LayoutParams(dp(30), dp(30)));
-        TextView domain = text(displayHost(address), 13, FG, true);
-        domain.setSingleLine(true);
-        domain.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        LinearLayout.LayoutParams domainParams = new LinearLayout.LayoutParams(0, -2, 1);
-        domainParams.leftMargin = dp(9);
-        bar.addView(domain, domainParams);
-        TextView refresh = text("↻", 27, FG, false);
-        refresh.setGravity(Gravity.CENTER);
-        bar.addView(refresh, new LinearLayout.LayoutParams(dp(42), dp(42)));
-        refresh.setContentDescription("Reload WASP");
-        refresh.setOnClickListener(v -> { if (webView != null) webView.reload(); });
-        TextView menuIcon = text("⋮", 23, FG, true);
-        menuIcon.setGravity(Gravity.CENTER);
-        bar.addView(menuIcon, new LinearLayout.LayoutParams(dp(38), dp(42)));
-        menuIcon.setContentDescription("App settings");
-        menuIcon.setOnClickListener(v -> showBrowserMenu(menuIcon));
-
         webContainer = new FrameLayout(this);
         root.addView(webContainer, new LinearLayout.LayoutParams(-1, 0, 1));
         webView = new WebView(this);
@@ -324,54 +296,103 @@ public final class MainActivity extends Activity {
         webView.loadUrl(address);
     }
 
-    private String displayHost(String address) {
-        try {
-            URI uri = new URI(address);
-            return uri.getHost() + (uri.getPort() >= 0 ? ":" + uri.getPort() : "");
-        } catch (Exception ignored) { return "WASP server"; }
+    private void showMobileSettings() {
+        Dialog settings = new Dialog(this, android.R.style.Theme_Material_NoActionBar);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(BG);
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(24), dp(24), dp(24), dp(24));
+        scroll.addView(content);
+
+        Button back = button("Back");
+        back.setOnClickListener(v -> settings.dismiss());
+        content.addView(back);
+        content.addView(text(getString(R.string.mobile_settings), 28, FG, true));
+
+        addSettingsHeading(content, "Server settings");
+        content.addView(text(serverOrigin, 14, MUTED, false));
+        Button change = button("Change server domain");
+        change.setOnClickListener(v -> {
+            settings.dismiss();
+            showConnectionScreen(serverOrigin);
+        });
+        content.addView(change);
+        Button reload = button("Reload WASP");
+        reload.setOnClickListener(v -> {
+            settings.dismiss();
+            if (webView != null) webView.reload();
+        });
+        content.addView(reload);
+        Button browser = button("Open in browser");
+        browser.setOnClickListener(v -> openExternal(Uri.parse(serverOrigin)));
+        content.addView(browser);
+
+        String version = installedVersion();
+        addSettingsHeading(content, "About");
+        content.addView(text("WASP Mobile " + version, 16, FG, true));
+        content.addView(text("Plays music from your chosen WASP server.", 14, MUTED, false));
+
+        addSettingsHeading(content, "App updates");
+        TextView status = text("", 14, MUTED, false);
+        Button update = button("Check for updates");
+        update.setOnClickListener(v -> checkForAppUpdate(settings, update, status, version));
+        content.addView(update);
+        content.addView(status);
+        Button releases = button("View GitHub releases");
+        releases.setOnClickListener(v -> openExternal(Uri.parse(GitHubUpdates.RELEASES_URL)));
+        content.addView(releases);
+
+        settings.setContentView(scroll);
+        settings.show();
     }
 
-    private void showBrowserMenu(View anchor) {
-        PopupMenu menu = new PopupMenu(this, anchor);
-        Menu items = menu.getMenu();
-        items.add(0, 1, 0, "Reload");
-        items.add(0, 2, 1, "Switch server");
-        items.add(0, 3, 2, "Open in browser");
-        items.add(0, 5, 3, R.string.mobile_settings);
-        items.add(0, 4, 4, "About");
-        menu.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 1: if (webView != null) webView.reload(); return true;
-                case 2:
-                    new AlertDialog.Builder(this).setTitle("Switch WASP server")
-                        .setMessage("Disconnect from this server in the app? Its website account and session are not deleted.")
-                        .setPositiveButton("Switch", (d, which) -> {
-                            getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove(PREF_SERVER).apply();
-                            showConnectionScreen(null);
-                        })
-                        .setNegativeButton("Cancel", null).show();
-                    return true;
-                case 3: openExternal(Uri.parse(serverOrigin)); return true;
-                case 4:
-                    new AlertDialog.Builder(this)
-                        .setTitle("WASP for Android • 0.1.0")
-                        .setMessage("Server-first Android WebView shell for WASP v18.8.0c. Your chosen server supplies the web player and its music. No catalogue is bundled. WebView background audio may be interrupted by Android battery restrictions.")
-                        .setPositiveButton("OK", null).show();
-                    return true;
-                case 5:
-                    showMobileSettings();
-                    return true;
-                default: return false;
+    private void addSettingsHeading(LinearLayout content, String label) {
+        TextView heading = text(label, 19, FG, true);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(24);
+        params.bottomMargin = dp(8);
+        content.addView(heading, params);
+    }
+
+    private String installedVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            throw new IllegalStateException("Cannot read the installed WASP version", e);
+        }
+    }
+
+    private void checkForAppUpdate(Dialog settings, Button update, TextView status, String version) {
+        update.setEnabled(false);
+        status.setText("Checking GitHub for updates…");
+        executor.execute(() -> {
+            try {
+                GitHubUpdates.Release latest = GitHubUpdates.latest();
+                mainHandler.post(() -> {
+                    if (activityDestroyed || !settings.isShowing()) return;
+                    update.setEnabled(true);
+                    if (latest == null) {
+                        status.setText("No stable release is published yet.");
+                    } else if (!GitHubUpdates.isNewer(latest.version(), version)) {
+                        status.setText("You have the latest version.");
+                    } else if (latest.downloadUrl() == null) {
+                        status.setText(getString(R.string.update_choose_release, latest.version()));
+                    } else {
+                        status.setText(getString(R.string.update_available, latest.version()));
+                        update.setText("Update app");
+                        update.setOnClickListener(v -> openExternal(Uri.parse(latest.downloadUrl())));
+                    }
+                });
+            } catch (IOException e) {
+                mainHandler.post(() -> {
+                    if (activityDestroyed || !settings.isShowing()) return;
+                    update.setEnabled(true);
+                    status.setText("Could not check GitHub. Try again.");
+                });
             }
         });
-        menu.show();
-    }
-
-    private void showMobileSettings() {
-        new AlertDialog.Builder(this)
-            .setTitle(R.string.mobile_settings)
-            .setPositiveButton(android.R.string.ok, null)
-            .show();
     }
 
     private boolean isCurrentServerPage(WebView view, String url) {
@@ -383,13 +404,15 @@ public final class MainActivity extends Activity {
         String script = """
             (() => {
                 const sidebar = document.getElementById('mobileNav');
-                if (!sidebar || !sidebar.querySelector('#sidebarFooter')
+                const nav = sidebar && sidebar.querySelector('#nav');
+                if (!nav || !sidebar.querySelector('#sidebarFooter')
                         || document.getElementById('wasp-android-mobile-sidebar')) return;
 
                 const style = document.createElement('style');
                 style.id = 'wasp-android-mobile-sidebar';
                 style.textContent = `
-                    #wasp-android-mobile-settings { display: none; }
+                    #wasp-android-mobile-settings { color: var(--text, #eee); }
+                    #wasp-android-mobile-settings .nav-icon-frame { font-size: 30px; line-height: 1; }
                     @media (max-width: 760px) {
                         body.mobile-nav-open #mobileNav {
                             bottom: calc(var(--ph, 155px) + 24px);
@@ -403,28 +426,30 @@ public final class MainActivity extends Activity {
                         body.mobile-nav-open #mobileNav #sidebarCredits:not([hidden]) {
                             display: block !important;
                         }
-                        body.mobile-nav-open #wasp-android-mobile-settings {
-                            position: absolute;
-                            top: 16px;
-                            left: max(14px, env(safe-area-inset-left));
-                            display: inline-flex;
-                            align-items: center;
-                            min-height: 44px;
-                            padding: 0 10px;
-                            color: var(--text, #eee);
-                        }
                     }
                     `;
                 document.head.append(style);
                 const settings = document.createElement('a');
                 settings.id = 'wasp-android-mobile-settings';
+                settings.className = 'nav-item';
                 settings.href = __SETTINGS_URL__;
-                settings.textContent = __SETTINGS_LABEL__;
-                sidebar.prepend(settings);
+                const icon = document.createElement('span');
+                icon.className = 'nav-icon-frame';
+                icon.setAttribute('aria-hidden', 'true');
+                icon.textContent = '⚙︎';
+                const label = document.createElement('span');
+                label.className = 'nav-label';
+                label.textContent = __SETTINGS_LABEL__;
+                settings.append(icon, label);
+                // WASP can rebuild the navigation links after loading session data.
+                new MutationObserver(() => {
+                    if (settings.parentNode !== nav) nav.append(settings);
+                }).observe(nav, { childList: true });
+                nav.append(settings);
             })();
             """
             .replace("__SETTINGS_URL__", org.json.JSONObject.quote(MOBILE_SETTINGS_URL))
-            .replace("__SETTINGS_LABEL__", org.json.JSONObject.quote(getString(R.string.mobile_settings)));
+            .replace("__SETTINGS_LABEL__", org.json.JSONObject.quote(getString(R.string.settings)));
         view.evaluateJavascript(script, null);
     }
 
@@ -447,7 +472,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setGeolocationEnabled(false);
         if (Build.VERSION.SDK_INT >= 26) settings.setSafeBrowsingEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " WASPAndroid/0.1.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " WASPAndroid/" + installedVersion());
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
 
@@ -608,7 +633,11 @@ public final class MainActivity extends Activity {
                 .setMessage("Leaving the app may stop playback.")
                 .setPositiveButton("Close", (d, which) -> finish())
                 .setNegativeButton("Stay", null).show();
-        } else super.onBackPressed();
+        } else {
+            String saved = getSharedPreferences(PREFS, MODE_PRIVATE).getString(PREF_SERVER, null);
+            if (saved != null) openServer(saved);
+            else super.onBackPressed();
+        }
     }
 
     @Override protected void onPause() {

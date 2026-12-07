@@ -1,3 +1,10 @@
+# WASP for Android v0.1.1
+
+- Added a Settings gear to the sidebar and removed the native toolbar. Server domain changes, reload, browser access, and About are in Settings.
+- The mobile sidebar displays the server’s branding and configured credits above the player.
+- Settings checks GitHub Releases and offers an APK download when a newer stable release publishes a suitable APK.
+- Download `WASP-Android.apk` from the [v0.1.1 release](https://github.com/KNDPZ/WASP-android/releases/tag/v0.1.1) for sideloading on Android 8.0 and later.
+
 # WASP for Android v0.1.0 — Server-First Android Companion
 
 Initial Android Studio source release for WASP, compatible with the current v18.8.0c mobile web interface.

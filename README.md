@@ -1,8 +1,12 @@
-# WASP for Android • v0.1.0
+# WASP for Android • v0.1.1
 
 A **server-first Android app** for WASP v18.8.0c and compatible WASP servers.
 
 It is a small native Android shell around the **actual WASP mobile web player**, not a separate music downloader. The app does **not** bundle a song catalogue, a default music server, or user accounts. Users choose their own WASP instance.
+
+## Install on Android
+
+[Download WASP-Android.apk](https://github.com/KNDPZ/WASP-android/releases/latest/download/WASP-Android.apk) from [GitHub Releases](https://github.com/KNDPZ/WASP-android/releases/latest). Open the downloaded APK and follow Android’s installation prompts. The sideload build supports Android 8.0 and later.
 
 ## Features
 
@@ -41,7 +45,7 @@ Android Studio → **Build → Generate Signed App Bundle / APK**. Use your own 
 ### App settings / package
 
 - Package/application ID: `online.playy.wasp` (change before first Play Store publication if necessary)
-- App version: `0.1.0` (`versionCode 1`)
+- App version: `0.1.1` (`versionCode 2`)
 - Min Android: 8.0 / API 26
 - Target Android: 16 / API 36
 - Build: Android Gradle Plugin 9.5.0 + Gradle 9.6.0

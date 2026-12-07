@@ -1,4 +1,7 @@
 <resources>
     <string name="app_name">WASP</string>
     <string name="mobile_settings">Mobile settings</string>
+    <string name="settings">Settings</string>
+    <string name="update_choose_release">Version %1$s is available. View GitHub releases for download options.</string>
+    <string name="update_available">Version %1$s is available. Open the APK after it downloads to confirm installation.</string>
 </resources>
