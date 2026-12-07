@@ -1,4 +1,4 @@
-# WASP for Android • v0.1.1
+# WASP for Android • v0.1.2
 
 A **server-first Android app** for WASP v18.8.0c and compatible WASP servers.
 
@@ -45,7 +45,7 @@ Android Studio → **Build → Generate Signed App Bundle / APK**. Use your own 
 ### App settings / package
 
 - Package/application ID: `online.playy.wasp` (change before first Play Store publication if necessary)
-- App version: `0.1.1` (`versionCode 2`)
+- App version: `0.1.2` (`versionCode 3`)
 - Min Android: 8.0 / API 26
 - Target Android: 16 / API 36
 - Build: Android Gradle Plugin 9.5.0 + Gradle 9.6.0

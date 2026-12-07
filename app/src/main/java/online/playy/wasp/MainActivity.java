@@ -301,14 +301,11 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackgroundColor(BG);
+        installInsets(scroll);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(24), dp(24), dp(24), dp(24));
+        content.setPadding(dp(24), dp(36), dp(24), dp(24));
         scroll.addView(content);
-
-        Button back = button("Back");
-        back.setOnClickListener(v -> settings.dismiss());
-        content.addView(back);
         content.addView(text(getString(R.string.mobile_settings), 28, FG, true));
 
         addSettingsHeading(content, "Server settings");
@@ -318,34 +315,42 @@ public final class MainActivity extends Activity {
             settings.dismiss();
             showConnectionScreen(serverOrigin);
         });
-        content.addView(change);
+        addSettingsButton(content, change);
         Button reload = button("Reload WASP");
         reload.setOnClickListener(v -> {
             settings.dismiss();
             if (webView != null) webView.reload();
         });
-        content.addView(reload);
-        Button browser = button("Open in browser");
-        browser.setOnClickListener(v -> openExternal(Uri.parse(serverOrigin)));
-        content.addView(browser);
+        addSettingsButton(content, reload);
 
         String version = installedVersion();
-        addSettingsHeading(content, "About");
-        content.addView(text("WASP Mobile " + version, 16, FG, true));
-        content.addView(text("Plays music from your chosen WASP server.", 14, MUTED, false));
-
         addSettingsHeading(content, "App updates");
-        TextView status = text("", 14, MUTED, false);
+        content.addView(text("Current app version: " + version, 14, MUTED, false));
         Button update = button("Check for updates");
-        update.setOnClickListener(v -> checkForAppUpdate(settings, update, status, version));
-        content.addView(update);
-        content.addView(status);
+        TextView availableUpdate = text("", 14, MUTED, false);
+        availableUpdate.setVisibility(View.GONE);
+        update.setOnClickListener(v -> checkForAppUpdate(settings, update, availableUpdate, version));
+        addSettingsButton(content, update);
+        availableUpdate.setPadding(0, dp(8), 0, 0);
+        content.addView(availableUpdate);
         Button releases = button("View GitHub releases");
         releases.setOnClickListener(v -> openExternal(Uri.parse(GitHubUpdates.RELEASES_URL)));
-        content.addView(releases);
+        addSettingsButton(content, releases);
+
+        addSettingsHeading(content, "About");
+        content.addView(text("Plays music from your chosen WASP server.", 14, MUTED, false));
+        Button back = button("Back");
+        back.setOnClickListener(v -> settings.dismiss());
+        addSettingsButton(content, back);
 
         settings.setContentView(scroll);
         settings.show();
+    }
+
+    private void addSettingsButton(LinearLayout content, Button action) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.topMargin = dp(10);
+        content.addView(action, params);
     }
 
     private void addSettingsHeading(LinearLayout content, String label) {
@@ -366,18 +371,22 @@ public final class MainActivity extends Activity {
 
     private void checkForAppUpdate(Dialog settings, Button update, TextView status, String version) {
         update.setEnabled(false);
-        status.setText("Checking GitHub for updates…");
+        update.setText("Checking GitHub…");
+        status.setVisibility(View.GONE);
         executor.execute(() -> {
             try {
                 GitHubUpdates.Release latest = GitHubUpdates.latest();
                 mainHandler.post(() -> {
                     if (activityDestroyed || !settings.isShowing()) return;
                     update.setEnabled(true);
-                    if (latest == null) {
-                        status.setText("No stable release is published yet.");
-                    } else if (!GitHubUpdates.isNewer(latest.version(), version)) {
-                        status.setText("You have the latest version.");
-                    } else if (latest.downloadUrl() == null) {
+                    update.setText("Check for updates");
+                    if (latest == null || !GitHubUpdates.isNewer(latest.version(), version)) {
+                        String message = latest == null ? "No stable release is published yet." : "You have the latest version.";
+                        android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    status.setVisibility(View.VISIBLE);
+                    if (latest.downloadUrl() == null) {
                         status.setText(getString(R.string.update_choose_release, latest.version()));
                     } else {
                         status.setText(getString(R.string.update_available, latest.version()));
@@ -389,7 +398,8 @@ public final class MainActivity extends Activity {
                 mainHandler.post(() -> {
                     if (activityDestroyed || !settings.isShowing()) return;
                     update.setEnabled(true);
-                    status.setText("Could not check GitHub. Try again.");
+                    update.setText("Check for updates");
+                    android.widget.Toast.makeText(this, "Could not check GitHub. Try again.", android.widget.Toast.LENGTH_SHORT).show();
                 });
             }
         });

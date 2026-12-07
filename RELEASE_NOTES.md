@@ -1,3 +1,9 @@
+# WASP for Android v0.1.2
+
+- Added spacing above the Settings title and between server actions, and removed Open in browser.
+- Moved About and Back to the bottom of Settings.
+- App updates shows the installed version above the check button and displays release details below it when a newer release is available.
+
 # WASP for Android v0.1.1
 
 - Added a Settings gear to the sidebar and removed the native toolbar. Server domain changes, reload, browser access, and About are in Settings.
